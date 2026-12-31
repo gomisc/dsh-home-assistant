@@ -1,6 +1,6 @@
 {
   "name": "@sh4de/dsh-home-assistant",
-  "version": "0.1.2",
+  "version": "0.1.3",
   "type": "module",
   "main": "index.js",
   "description": "Home Assistant plugin for DeepSeek Harness: registers the HA MCP server (Streamable HTTP, direct or via dsh-mcp-hub with an SSH upstream), ships HA agent skills and a DSH Go panel for URL/SSH/token setup.",

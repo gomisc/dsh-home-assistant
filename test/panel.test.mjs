@@ -160,3 +160,88 @@ test('registerHomeAssistantPanel: без dshGo и без ctx.inject не пад�
   });
   assert.ok(warns.some((line) => line.includes('cannot register the DSH Go panel')));
 });
+
+// ---------- probe Home Assistant ----------
+
+test('probeHomeAssistant: любой HTTP-ответ = сервер есть, сетевой error = нет', async () => {
+  const { probeHomeAssistant } = await import('../panel.js');
+  // ok-ответ
+  assert.equal(await probeHomeAssistant('http://192.0.2.79:8123/api/mcp', async () => ({ status: 200 })), true);
+  // 4xx тоже «сервер есть»
+  assert.equal(await probeHomeAssistant('http://192.0.2.79/api/mcp', async () => ({ status: 401 })), true);
+  // сетевой error
+  assert.equal(await probeHomeAssistant('http://192.0.2.79/api/mcp', async () => { throw new Error('ECONNREFUSED'); }), false);
+  // timeout (AbortSignal)
+  assert.equal(await probeHomeAssistant('http://192.0.2.79/api/mcp', async (_url, options) => {
+    if (options?.signal?.aborted) throw new Error('aborted');
+    throw new Error('timeout');
+  }), false);
+  // мусорный URL — не бросает
+  assert.equal(await probeHomeAssistant('не-url', async () => ({ status: 200 })), false);
+});
+
+test('probeHomeAssistant: probe идёт на базовый адрес (origin), с таймаутом 2с', async () => {
+  const { probeHomeAssistant } = await import('../panel.js');
+  const calls = [];
+  await probeHomeAssistant('http://192.0.2.79:8123/api/mcp', async (url, options) => {
+    calls.push({ url, signal: options?.signal });
+    return { status: 200 };
+  });
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].url, 'http://192.0.2.79:8123/');
+  assert.ok(calls[0].signal, 'AbortSignal передаётся');
+});
+
+test('панель: после сохранения недоступного URL — предупреждающий toast, сохранение не отменяется', async () => {
+  const { registerHomeAssistantPanel } = await import('../panel.js');
+  const saved = [];
+  const ctx = {
+    inject(deps, callback) {
+      if (Array.isArray(deps) && deps.includes('dshGo')) {
+        callback({
+          dshGo: {
+            panel(id, def) { saved.def = def; return () => {}; },
+          },
+        });
+      }
+      return () => {};
+    },
+  };
+  registerHomeAssistantPanel(ctx, {
+    getState: () => ({ settings: { enabled: true, url: '' }, mode: 'none' }),
+    actions: { saveOwn: async () => ({ ok: true }) },
+    probeFetch: async () => { throw new Error('ECONNREFUSED'); },
+    log: { warn() {} },
+  });
+  const result = await saved.def.actions.url({}, {
+    locale: 'ru',
+    value: { submitted: true, values: { url: 'http://192.0.2.99:8123/api/mcp' } },
+  });
+  assert.equal(result.toast, 'Сохранено, но Home Assistant не отвечает по этому адресу — проверьте порт/адрес');
+  assert.equal(result.refresh, true);
+});
+
+test('панель: после сохранения доступного URL — обычный toast «Сохранено»', async () => {
+  const { registerHomeAssistantPanel } = await import('../panel.js');
+  const saved = {};
+  const ctx = {
+    inject(deps, callback) {
+      if (Array.isArray(deps) && deps.includes('dshGo')) {
+        callback({ dshGo: { panel(id, def) { saved.def = def; return () => {}; } } });
+      }
+      return () => {};
+    },
+  };
+  registerHomeAssistantPanel(ctx, {
+    getState: () => ({ settings: { enabled: true, url: '' }, mode: 'none' }),
+    actions: { saveOwn: async () => ({ ok: true }) },
+    probeFetch: async () => ({ status: 200 }),
+    log: { warn() {} },
+  });
+  const result = await saved.def.actions.url({}, {
+    locale: 'ru',
+    value: { submitted: true, values: { url: 'http://192.0.2.79/api/mcp' } },
+  });
+  assert.equal(result.toast, 'Сохранено');
+  assert.equal(result.refresh, true);
+});

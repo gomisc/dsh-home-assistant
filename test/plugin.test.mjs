@@ -845,6 +845,13 @@ test('skills: выгрузка во время загрузки не остав�
 
 // ---------- panel ----------
 
+/** Мок globalThis.fetch: URL считается доступным (иначе probe ждёт реальный таймаут 2с). */
+function stubFetchOk() {
+  const original = globalThis.fetch;
+  globalThis.fetch = async () => ({ status: 200 });
+  return () => { globalThis.fetch = original; };
+}
+
 function capturePanel(connectorOptions = {}) {
   const stub = createStubContext({
     settings: true,
@@ -927,6 +934,8 @@ test('panel: ошибка записи в хаб видна в callout', async (
 });
 
 test('panel: action url открывает prompt с полем url; submit пишет settings.mutate', async () => {
+  const restoreFetch = stubFetchOk();
+  try {
   const { stub, def } = capturePanel({ config: { enabled: true, url: '' } });
   const prompt = await def.actions.url({}, { locale: 'ru' });
   assert.equal(prompt.type, 'prompt');
@@ -950,6 +959,9 @@ test('panel: action url открывает prompt с полем url; submit пи
     { op: 'set', path: ['enabled'], value: true },
   ]);
   await stub.dispose();
+  } finally {
+    restoreFetch();
+  }
 });
 
 test('panel: сохранённый URL виден в форме URL и в summary', async () => {
@@ -997,6 +1009,8 @@ test('panel: removeToken без credentials → «настройки недос�
 });
 
 test('panel: после submit URL mutate + volatile-update коннектор видит новый url и включается', async () => {
+  const restoreFetch = stubFetchOk();
+  try {
   const stub = createStubContext({ credentials: true });
   // mutate в свой ns применяет ops к volatile-конфигу и эмитит
   // loader/volatile-update — как настоящий Cordis settings.
@@ -1055,6 +1069,9 @@ test('panel: после submit URL mutate + volatile-update коннектор �
   assert.ok(emitted.callout.includes('Токен не задан'));
   if (typeof stop === 'function') stop();
   await stub.dispose();
+  } finally {
+    restoreFetch();
+  }
 });
 
 test('panel: sshHost/sshTarget формы и toggle submit', async () => {

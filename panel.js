@@ -52,7 +52,7 @@ const TEXTS = {
     removeConnector: 'Удалить коннектор',
     recheck: 'Перепроверить',
     urlTitle: 'URL Home Assistant',
-    urlHelp: 'http://<ha>:8123/api/mcp',
+    urlHelp: 'Обычно http://<ha>/api/mcp (порт 80); если HA на 8123 — http://<ha>:8123/api/mcp',
     sshHostTitle: 'SSH-хост',
     sshHostHelp: 'Прыжковый хост для SSH-туннеля (нужен dsh-mcp-hub)',
     sshTargetTitle: 'SSH-цель',
@@ -82,6 +82,7 @@ const TEXTS = {
     removedToast: 'Коннектор удалён',
     recheckToast: 'Перепроверяю подключение',
     invalidUrl: 'Некорректный URL',
+    savedNoResponse: 'Сохранено, но Home Assistant не отвечает по этому адресу — проверьте порт/адрес',
     nothingToRemove: 'Коннектор не настроен',
     hint: 'Токен хранится отдельно (credentials) и никогда не попадает в конфиг или логи.',
   },
@@ -121,7 +122,7 @@ const TEXTS = {
     removeConnector: 'Remove connector',
     recheck: 'Recheck',
     urlTitle: 'Home Assistant URL',
-    urlHelp: 'http://<ha>:8123/api/mcp',
+    urlHelp: 'Usually http://<ha>/api/mcp (port 80); if HA runs on 8123 — http://<ha>:8123/api/mcp',
     sshHostTitle: 'SSH host',
     sshHostHelp: 'Jump host for the SSH tunnel (requires dsh-mcp-hub)',
     sshTargetTitle: 'SSH target',
@@ -151,6 +152,7 @@ const TEXTS = {
     removedToast: 'Connector removed',
     recheckToast: 'Rechecking the connection',
     invalidUrl: 'Invalid URL',
+    savedNoResponse: 'Saved, but Home Assistant does not respond at this address — check the port/host',
     nothingToRemove: 'Connector is not configured',
     hint: 'The token is stored separately (credentials) and never enters the config or logs.',
   },
@@ -190,7 +192,7 @@ const TEXTS = {
     removeConnector: '删除连接器',
     recheck: '重新检查',
     urlTitle: 'Home Assistant URL',
-    urlHelp: 'http://<ha>:8123/api/mcp',
+    urlHelp: '通常为 http://<ha>/api/mcp（80 端口）；若 HA 在 8123 — http://<ha>:8123/api/mcp',
     sshHostTitle: 'SSH 主机',
     sshHostHelp: 'SSH 隧道的跳板主机（需要 dsh-mcp-hub）',
     sshTargetTitle: 'SSH 目标',
@@ -220,6 +222,7 @@ const TEXTS = {
     removedToast: '连接器已删除',
     recheckToast: '正在重新检查连接',
     invalidUrl: 'URL 无效',
+    savedNoResponse: '已保存，但 Home Assistant 不响应此地址 — 检查端口/地址',
     nothingToRemove: '连接器未配置',
     hint: '令牌单独存储（credentials），绝不进入配置或日志。',
   },
@@ -247,6 +250,23 @@ function submittedValues(event) {
 }
 
 const URL_RE = /^https?:\/\/[^\s]+$/i;
+
+/**
+ * Быстрый probe: отвечает ли HA по адресу. Любой HTTP-ответ (даже 4xx) =
+ * сервер есть; сетевой error/timeout = не отвечает. Не бросает.
+ * @param url URL MCP-эндпоинта (http://host[:port]/api/mcp)
+ * @param fetchImpl реализация fetch (инжектится в тестах)
+ * @returns true — сервер отвечает, false — нет
+ */
+export async function probeHomeAssistant(url, fetchImpl = globalThis.fetch) {
+  try {
+    const parsed = new URL(url);
+    const response = await fetchImpl(`${parsed.origin}/`, { signal: AbortSignal.timeout(2000) });
+    return Boolean(response);
+  } catch {
+    return false;
+  }
+}
 
 /** Понятная подпись статуса коннектора из mcpManager (state-строка). */
 function statusLabelFor(status, t) {
@@ -336,6 +356,7 @@ export function buildPanelData(caps, state) {
 export function registerHomeAssistantPanel(ctx, {
   getState,
   actions,
+  probeFetch,
   log,
 } = {}) {
   const warn = (message) => {
@@ -448,10 +469,16 @@ export function registerHomeAssistantPanel(ctx, {
         if (url.length > 0 && !URL_RE.test(url)) return { toast: t.invalidUrl };
         // Ввод URL подключает коннектор: enabled=true в той же мутации,
         // иначе «Сохранено» выглядит как «не сохраняется» при enabled=false.
-        return await saveOwn([
+        const saved = await saveOwn([
           { op: 'set', path: ['url'], value: url },
           { op: 'set', path: ['enabled'], value: true },
         ], t);
+        // Быстрый probe: сохранение не отменяем, но предупреждаем, если HA не отвечает.
+        if (saved && saved.refresh === true && url.length > 0) {
+          const reachable = await probeHomeAssistant(url, probeFetch);
+          if (!reachable) return { toast: t.savedNoResponse, refresh: true };
+        }
+        return saved;
       }
       const currentUrl = (safeState().settings ?? {}).url;
       const urlDescription = typeof currentUrl === 'string' && currentUrl.length > 0
@@ -703,4 +730,4 @@ export function registerHomeAssistantPanel(ctx, {
   }
 }
 
-export const _panelInternals = { PANEL_ID, TEXTS, textsFor, buildPanelData };
+export const _panelInternals = { PANEL_ID, TEXTS, textsFor, buildPanelData, probeHomeAssistant };
