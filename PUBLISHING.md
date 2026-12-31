@@ -17,6 +17,16 @@ Short guide for maintainers. The package lives on npm as [`@sh4de/dsh-home-assis
 5. Approve the staged version: on npmjs.com open the package → **Staged Packages** → **Approve** (2FA is required). Or from a CLI with npm rights: `npm stage approve <stage-id>`.
 6. After approval the version is published to the public registry. Verify: `npm view @sh4de/dsh-home-assistant version`.
 
+## DSH Plugin Hub
+
+The package is already indexed on DSH Plugin Hub (slug `sh4de-dsh-home-assistant`, listing not yet claimed). After approving the staged npm version:
+
+1. Run `dsh-hub validate .` in the repo root and make sure the manifest passes.
+2. Sync the listing: `dsh-hub sync @sh4de/dsh-home-assistant` (requires `dsh-hub login` first).
+3. Verify: `dsh-hub info @sh4de/dsh-home-assistant`.
+
+Claiming the listing is done via the GitHub App "Pax DSH Hub" from the Hub Dashboard; this is currently blocked because the app is private (see issue pax-beehive/dsh-hub-cli#28).
+
 ## First publication (new package)
 
 If the package does not exist on npm yet and npm does not let you configure a Trusted Publisher before the first release, do one manual publish first:
