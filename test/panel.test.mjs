@@ -245,3 +245,140 @@ test('панель: после сохранения доступного URL —
   assert.equal(result.toast, 'Сохранено');
   assert.equal(result.refresh, true);
 });
+
+// ---------- лимиты prompt-эффектов бриджа dsh-go ----------
+
+const PROMPT_LIMITS = { title: 24, description: 80, submitLabel: 12, fieldLabel: 24, placeholder: 40 };
+const FIELD_NAME_RE = /^[A-Za-z0-9][A-Za-z0-9_.-]{0,31}$/;
+
+/** Проверка prompt-ответа на лимиты effects.js (dsh-go bridge). */
+function assertPromptWithinLimits(prompt, actionName, locale) {
+  const at = `${actionName} (${locale})`;
+  assert.equal(prompt.type, 'prompt', `${at}: type`);
+  assert.equal(prompt.action, actionName, `${at}: action`);
+  assert.ok(prompt.title.length > 0 && prompt.title.length <= PROMPT_LIMITS.title, `${at}: title ${prompt.title.length}`);
+  if (prompt.description !== undefined) {
+    assert.ok(prompt.description.length > 0 && prompt.description.length <= PROMPT_LIMITS.description, `${at}: description ${prompt.description.length}`);
+  }
+  assert.ok(prompt.submitLabel.length > 0 && prompt.submitLabel.length <= PROMPT_LIMITS.submitLabel, `${at}: submitLabel ${prompt.submitLabel.length}`);
+  assert.ok(Array.isArray(prompt.fields) && prompt.fields.length >= 1 && prompt.fields.length <= 3, `${at}: fields ${prompt.fields?.length}`);
+  const seen = new Set();
+  for (const field of prompt.fields) {
+    assert.match(field.name, FIELD_NAME_RE, `${at}: field name ${field.name}`);
+    assert.ok(!seen.has(field.name), `${at}: duplicate field ${field.name}`);
+    seen.add(field.name);
+    assert.ok(['text', 'number', 'toggle', 'select'].includes(field.type), `${at}: field type ${field.type}`);
+    assert.ok(field.label.length > 0 && field.label.length <= PROMPT_LIMITS.fieldLabel, `${at}: label ${field.label.length}`);
+    if (field.placeholder !== undefined) {
+      assert.ok(field.type === 'text' || field.type === 'number', `${at}: placeholder on ${field.type}`);
+      assert.ok(field.placeholder.length > 0 && field.placeholder.length <= PROMPT_LIMITS.placeholder, `${at}: placeholder ${field.placeholder.length}`);
+    }
+    if (field.type === 'text') {
+      const maxLength = field.maxLength ?? 500;
+      assert.ok(Number.isInteger(maxLength) && maxLength >= 1 && maxLength <= 500, `${at}: maxLength ${maxLength}`);
+      if (field.default !== undefined) {
+        assert.equal(typeof field.default, 'string', `${at}: text default must be string`);
+        assert.ok(field.default.length <= maxLength, `${at}: default exceeds maxLength`);
+      }
+      // value не поддерживается бриджем — только default
+      assert.equal(field.value, undefined, `${at}: field uses unsupported 'value'`);
+    }
+    if (field.type === 'number' && field.default !== undefined) {
+      assert.equal(typeof field.default, 'number', `${at}: number default must be number`);
+    }
+    if (field.type === 'toggle' && field.default !== undefined) {
+      assert.equal(typeof field.default, 'boolean', `${at}: toggle default must be boolean`);
+    }
+  }
+}
+
+test('prompt-ответы всех действий во всех локалях укладываются в лимиты бриджа', async () => {
+  const { registerHomeAssistantPanel } = await import('../panel.js');
+  const captured = {};
+  const ctx = {
+    inject(deps, callback) {
+      if (Array.isArray(deps) && deps.includes('dshGo')) {
+        callback({ dshGo: { panel(id, def) { captured.def = def; return () => {}; } } });
+      }
+      return () => {};
+    },
+  };
+  registerHomeAssistantPanel(ctx, {
+    getState: () => ({
+      settings: {
+        enabled: true,
+        url: 'http://192.0.2.79:8123/api/mcp',
+        ssh: { enabled: true, host: 'jump.example', port: 2222, identityFile: '/home/user/.ssh/id', remoteHost: '192.0.2.79', remotePort: 8123 },
+      },
+      mode: 'row',
+      tokenConfigured: true,
+      connectorStatus: 'connected',
+    }),
+    actions: { saveOwn: async () => ({ ok: true }) },
+    probeFetch: async () => ({ status: 200 }),
+    log: { warn() {} },
+  });
+  const actions = ['url', 'sshHost', 'sshTarget', 'token'];
+  for (const locale of ['ru', 'en', 'zh']) {
+    for (const name of actions) {
+      const prompt = await captured.def.actions[name]({}, { locale });
+      assertPromptWithinLimits(prompt, name, locale);
+    }
+  }
+});
+
+test('prompt url: текущий URL передаётся через default, description с «Сейчас» только если влезает', async () => {
+  const { registerHomeAssistantPanel } = await import('../panel.js');
+  const captured = {};
+  const ctx = {
+    inject(deps, callback) {
+      if (Array.isArray(deps) && deps.includes('dshGo')) {
+        callback({ dshGo: { panel(id, def) { captured.def = def; return () => {}; } } });
+      }
+      return () => {};
+    },
+  };
+  const state = {
+    settings: { enabled: true, url: 'http://192.0.2.79:8123/api/mcp', ssh: {} },
+    mode: 'row',
+  };
+  registerHomeAssistantPanel(ctx, { getState: () => state, actions: {}, log: { warn() {} } });
+  // короткий URL: базовый description ≤80; «Сейчас» добавляется только если влезает
+  const short = await captured.def.actions.url({}, { locale: 'ru' });
+  assert.ok(short.description.length <= 80);
+  assert.equal(short.fields[0].default, 'http://192.0.2.79:8123/api/mcp');
+  // длинный URL → «Сейчас» не добавляем (итог >80)
+  state.settings.url = `http://${'a'.repeat(60)}:8123/api/mcp`;
+  const long = await captured.def.actions.url({}, { locale: 'ru' });
+  assert.ok(!long.description.includes('Сейчас'), 'длинный URL: «Сейчас» не добавлен');
+  // короткий SSH-host → «Сейчас» влезает и добавляется
+  state.settings = { enabled: true, url: '', ssh: { host: 'jump' } };
+  const sshHost = await captured.def.actions.sshHost({}, { locale: 'ru' });
+  assert.ok(sshHost.description.includes('Сейчас: jump'), 'короткий host: «Сейчас» добавлен');
+  assert.ok(long.description.length <= 80);
+  assert.equal(long.fields[0].default, `http://${'a'.repeat(60)}:8123/api/mcp`);
+  // placeholder короткий
+  assert.ok(short.fields[0].placeholder.length <= 40);
+});
+
+test('prompt token: значение токена не подставляется', async () => {
+  const { registerHomeAssistantPanel } = await import('../panel.js');
+  const captured = {};
+  const ctx = {
+    inject(deps, callback) {
+      if (Array.isArray(deps) && deps.includes('dshGo')) {
+        callback({ dshGo: { panel(id, def) { captured.def = def; return () => {}; } } });
+      }
+      return () => {};
+    },
+  };
+  registerHomeAssistantPanel(ctx, {
+    getState: () => ({ settings: { enabled: true }, mode: 'row', tokenConfigured: true }),
+    actions: {},
+    log: { warn() {} },
+  });
+  const prompt = await captured.def.actions.token({}, { locale: 'ru' });
+  assert.equal(prompt.fields[0].name, 'token');
+  assert.equal(prompt.fields[0].default, undefined, 'токен не подставляется в default');
+  assertPromptWithinLimits(prompt, 'token', 'ru');
+});

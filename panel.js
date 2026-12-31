@@ -52,7 +52,8 @@ const TEXTS = {
     removeConnector: 'Удалить коннектор',
     recheck: 'Перепроверить',
     urlTitle: 'URL Home Assistant',
-    urlHelp: 'Обычно http://<ha>/api/mcp (порт 80); если HA на 8123 — http://<ha>:8123/api/mcp',
+    urlHelp: 'HA MCP URL: обычно порт 80; если HA на 8123 — укажи :8123',
+    urlPlaceholder: 'http://<ha>/api/mcp',
     sshHostTitle: 'SSH-хост',
     sshHostHelp: 'Прыжковый хост для SSH-туннеля (нужен dsh-mcp-hub)',
     sshTargetTitle: 'SSH-цель',
@@ -122,7 +123,8 @@ const TEXTS = {
     removeConnector: 'Remove connector',
     recheck: 'Recheck',
     urlTitle: 'Home Assistant URL',
-    urlHelp: 'Usually http://<ha>/api/mcp (port 80); if HA runs on 8123 — http://<ha>:8123/api/mcp',
+    urlHelp: 'HA MCP URL: usually port 80; if HA runs on 8123 — add :8123',
+    urlPlaceholder: 'http://<ha>/api/mcp',
     sshHostTitle: 'SSH host',
     sshHostHelp: 'Jump host for the SSH tunnel (requires dsh-mcp-hub)',
     sshTargetTitle: 'SSH target',
@@ -192,7 +194,8 @@ const TEXTS = {
     removeConnector: '删除连接器',
     recheck: '重新检查',
     urlTitle: 'Home Assistant URL',
-    urlHelp: '通常为 http://<ha>/api/mcp（80 端口）；若 HA 在 8123 — http://<ha>:8123/api/mcp',
+    urlHelp: 'HA MCP URL：通常是 80 端口；若 HA 在 8123 — 加上 :8123',
+    urlPlaceholder: 'http://<ha>/api/mcp',
     sshHostTitle: 'SSH 主机',
     sshHostHelp: 'SSH 隧道的跳板主机（需要 dsh-mcp-hub）',
     sshTargetTitle: 'SSH 目标',
@@ -250,6 +253,23 @@ function submittedValues(event) {
 }
 
 const URL_RE = /^https?:\/\/[^\s]+$/i;
+
+/** Лимиты prompt-эффекта бриджа dsh-go (limits.js textChars). */
+const PROMPT_TITLE_MAX = 24;
+const PROMPT_DESCRIPTION_MAX = 80;
+const PROMPT_SUBMIT_MAX = 12;
+const PROMPT_FIELD_LABEL_MAX = 24;
+const PROMPT_PLACEHOLDER_MAX = 40;
+
+/**
+ * Описание prompt: базовый текст + «Сейчас: <value>», только если итог
+ * влезает в лимит 80 символов (иначе — только базовый текст).
+ */
+function promptDescription(base, currentValue, currentLabel) {
+  if (typeof currentValue !== 'string' || currentValue.length === 0) return base;
+  const withCurrent = `${base}\n${currentLabel}: ${currentValue}`;
+  return withCurrent.length <= PROMPT_DESCRIPTION_MAX ? withCurrent : base;
+}
 
 /**
  * Быстрый probe: отвечает ли HA по адресу. Любой HTTP-ответ (даже 4xx) =
@@ -481,14 +501,11 @@ export function registerHomeAssistantPanel(ctx, {
         return saved;
       }
       const currentUrl = (safeState().settings ?? {}).url;
-      const urlDescription = typeof currentUrl === 'string' && currentUrl.length > 0
-        ? `${t.urlHelp}\n${t.currentLabel}: ${currentUrl}`
-        : t.urlHelp;
       return {
         type: 'prompt',
         action: 'url',
         title: t.urlTitle,
-        description: urlDescription,
+        description: promptDescription(t.urlHelp, typeof currentUrl === 'string' ? currentUrl : '', t.currentLabel),
         submitLabel: t.save,
         fields: [
           {
@@ -496,8 +513,8 @@ export function registerHomeAssistantPanel(ctx, {
             type: 'text',
             label: t.fieldUrl,
             required: true,
-            placeholder: t.urlHelp,
-            value: typeof currentUrl === 'string' ? currentUrl : '',
+            placeholder: t.urlPlaceholder,
+            default: typeof currentUrl === 'string' ? currentUrl : '',
             maxLength: 300,
           },
         ],
@@ -526,7 +543,7 @@ export function registerHomeAssistantPanel(ctx, {
         type: 'prompt',
         action: 'sshHost',
         title: t.sshHostTitle,
-        description: currentHost.length > 0 ? `${t.sshHostHelp}\n${t.currentLabel}: ${currentHost}` : t.sshHostHelp,
+        description: promptDescription(t.sshHostHelp, currentHost, t.currentLabel),
         submitLabel: t.save,
         fields: [
           {
@@ -535,7 +552,7 @@ export function registerHomeAssistantPanel(ctx, {
             label: t.fieldSshHost,
             required: true,
             placeholder: 'user@host',
-            value: typeof ssh.host === 'string' ? ssh.host : '',
+            default: typeof ssh.host === 'string' ? ssh.host : '',
             maxLength: 200,
           },
           {
@@ -543,14 +560,14 @@ export function registerHomeAssistantPanel(ctx, {
             type: 'number',
             label: t.fieldSshPort,
             required: false,
-            value: typeof ssh.port === 'number' ? ssh.port : 22,
+            default: typeof ssh.port === 'number' ? ssh.port : 22,
           },
           {
             name: 'identityFile',
             type: 'text',
             label: t.fieldIdentity,
             required: false,
-            value: typeof ssh.identityFile === 'string' ? ssh.identityFile : '',
+            default: typeof ssh.identityFile === 'string' ? ssh.identityFile : '',
             maxLength: 300,
           },
         ],
@@ -582,7 +599,7 @@ export function registerHomeAssistantPanel(ctx, {
         type: 'prompt',
         action: 'sshTarget',
         title: t.sshTargetTitle,
-        description: currentTarget.length > 0 ? `${t.sshTargetHelp}\n${t.currentLabel}: ${currentTarget}` : t.sshTargetHelp,
+        description: promptDescription(t.sshTargetHelp, currentTarget, t.currentLabel),
         submitLabel: t.save,
         fields: [
           {
@@ -591,7 +608,7 @@ export function registerHomeAssistantPanel(ctx, {
             label: t.fieldRemoteHost,
             required: true,
             placeholder: '127.0.0.1',
-            value: typeof ssh.remoteHost === 'string' ? ssh.remoteHost : '',
+            default: typeof ssh.remoteHost === 'string' ? ssh.remoteHost : '',
             maxLength: 200,
           },
           {
@@ -599,14 +616,14 @@ export function registerHomeAssistantPanel(ctx, {
             type: 'number',
             label: t.fieldRemotePort,
             required: false,
-            value: typeof ssh.remotePort === 'number' ? ssh.remotePort : 8123,
+            default: typeof ssh.remotePort === 'number' ? ssh.remotePort : 8123,
           },
           {
             name: 'sshEnabled',
             type: 'toggle',
             label: t.sshEnabledLabel,
             required: false,
-            value: ssh.enabled === true,
+            default: ssh.enabled === true,
           },
         ],
       };

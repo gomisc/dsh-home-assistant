@@ -967,11 +967,11 @@ test('panel: action url открывает prompt с полем url; submit пи
 test('panel: сохранённый URL виден в форме URL и в summary', async () => {
   const { stub, connector, def } = capturePanel({ config: { enabled: false, url: 'http://192.0.2.50:8123/api/mcp' } });
   await connector.reconcile();
-  // prompt-форма URL показывает текущее значение в description и value
+  // prompt-форма URL показывает текущее значение через default; description
+  // с «Сейчас» — только если влезает в лимит 80 (длинный URL — не влезает)
   const prompt = await def.actions.url({}, { locale: 'ru' });
-  assert.ok(prompt.description.includes('Сейчас'));
-  assert.ok(prompt.description.includes('http://192.0.2.50:8123/api/mcp'));
-  assert.equal(prompt.fields[0].value, 'http://192.0.2.50:8123/api/mcp');
+  assert.equal(prompt.fields[0].default, 'http://192.0.2.50:8123/api/mcp');
+  assert.ok(prompt.description.length <= 80);
   // summary содержит URL даже при enabled=false
   let emitted = null;
   const stop = def.data({}, (payload) => { emitted = payload; }, { locale: 'ru' });
