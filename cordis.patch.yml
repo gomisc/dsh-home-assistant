@@ -1,0 +1,23 @@
+# @sh4de/dsh-home-assistant bundle patch: одна строка в профиль.
+# Плагин регистрирует MCP-сервер Home Assistant: при наличии dsh-mcp-hub —
+# запись servers.home-assistant (direct и/или ssh апстримы); иначе — прямая
+# регистрация в ctx.mcpManager. Токен хранится в credentials (HA_MCP_TOKEN),
+# в config только Credential-шаблон. Переопределить строку можно в профиле
+# (cordis.patch.yml) по id home-assistant.
+- insert:
+    - id: home-assistant
+      name: '@sh4de/dsh-home-assistant'
+      config:
+        enabled: true
+        url: ''
+        ssh:
+          enabled: false
+          host: ''
+          user: ''
+          port: 0
+          identityFile: ''
+          remoteHost: ''
+          remotePort: 8123
+        toolLoading: 'on-demand'
+        tokenKey: 'HA_MCP_TOKEN'
+        hubId: 'mcp-hub'

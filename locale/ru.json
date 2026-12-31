@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Home Assistant",
+    "description": "Плагин Home Assistant для DeepSeek Harness: регистрирует MCP-сервер Home Assistant (Streamable HTTP; прямой URL или через dsh-mcp-hub с SSH-апстримом), поставляет навыки HA и панель DSH Go для настройки URL, SSH-туннеля и долгосрочного токена (хранится в credentials, не в конфиге). OAuth не поддерживается."
+  }
+}

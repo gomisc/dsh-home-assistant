@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Home Assistant",
+    "description": "DeepSeek Harness 的 Home Assistant 插件：注册 Home Assistant MCP 服务器（Streamable HTTP；直连 URL 或经 dsh-mcp-hub 的 SSH 上游），提供 HA 技能和 DSH Go 面板用于设置 URL、SSH 隧道和长期访问令牌（令牌保存在凭据中，不写入配置）。不支持 OAuth。"
+  }
+}

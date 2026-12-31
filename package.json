@@ -1,0 +1,169 @@
+{
+  "name": "@sh4de/dsh-home-assistant",
+  "version": "0.1.0",
+  "type": "module",
+  "main": "index.js",
+  "description": "Home Assistant plugin for DeepSeek Harness: registers the HA MCP server (Streamable HTTP, direct or via dsh-mcp-hub with an SSH upstream), ships HA agent skills and a DSH Go panel for URL/SSH/token setup.",
+  "license": "MIT",
+  "author": "dsh-home-assistant contributors",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/gomisc/dsh-home-assistant.git"
+  },
+  "homepage": "https://github.com/gomisc/dsh-home-assistant#readme",
+  "bugs": {
+    "url": "https://github.com/gomisc/dsh-home-assistant/issues"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "keywords": [
+    "dsh",
+    "dsh-plugin",
+    "home-assistant",
+    "mcp",
+    "deepseek-harness"
+  ],
+  "exports": {
+    ".": "./index.js",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg"
+  },
+  "files": [
+    "index.js",
+    "lib",
+    "panel.js",
+    "skills",
+    "cordis.patch.yml",
+    "locale/*.json",
+    "icon.svg",
+    "README.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "test": "node --test test/*.test.mjs"
+  },
+  "dependencies": {
+    "@deepseek-ai/schemastery": "~3.20.0"
+  },
+  "engines": {
+    "dsh": "^0.3.0-rc.2"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    }
+  },
+  "dshGo": {
+    "v": 1,
+    "title": {
+      "ru": "Home Assistant",
+      "en": "Home Assistant",
+      "zh": "Home Assistant"
+    },
+    "icon": "home",
+    "contributes": {
+      "panels": [
+        {
+          "id": "home-assistant",
+          "title": {
+            "ru": "Home Assistant",
+            "en": "Home Assistant",
+            "zh": "Home Assistant"
+          },
+          "icon": "home",
+          "placement": [
+            "session.tab",
+            "features",
+            "plugin"
+          ]
+        }
+      ],
+      "settings.items": [
+        {
+          "id": "home-assistant-settings",
+          "group": "plugins",
+          "kind": "panel",
+          "label": {
+            "ru": "Home Assistant",
+            "en": "Home Assistant",
+            "zh": "Home Assistant"
+          },
+          "subtitle": {
+            "ru": "Подключение к Home Assistant",
+            "en": "Home Assistant connection",
+            "zh": "Home Assistant 连接"
+          },
+          "icon": "home",
+          "panel": "home-assistant"
+        }
+      ],
+      "composer.actions": [
+        {
+          "id": "ha-overview",
+          "label": {
+            "ru": "Обзор дома",
+            "en": "Overview",
+            "zh": "家里概况"
+          },
+          "icon": "home",
+          "effect": {
+            "type": "insert",
+            "text": "Сделай краткий обзор дома через Home Assistant: что включено, что выключено, открытые двери/окна, движение, проблемы (unavailable/unknown) и repairs. Ничего не меняй."
+          }
+        },
+        {
+          "id": "ha-check",
+          "label": {
+            "ru": "Проблемы",
+            "en": "HA issues",
+            "zh": "HA 问题"
+          },
+          "icon": "warning",
+          "effect": {
+            "type": "insert",
+            "text": "Проверь проблемы Home Assistant: repairs, ошибки в логах, недоступные сущности. Кратко, ничего не меняй."
+          }
+        }
+      ],
+      "emptyState.starters": [
+        {
+          "id": "ha-starter-overview",
+          "title": {
+            "ru": "Что дома?",
+            "en": "What's home?",
+            "zh": "家里怎么样？"
+          },
+          "subtitle": {
+            "ru": "Обзор Home Assistant",
+            "en": "Home Assistant overview",
+            "zh": "Home Assistant 概况"
+          },
+          "icon": "home",
+          "effect": {
+            "type": "insert",
+            "text": "Сделай краткий обзор дома через Home Assistant: что включено, что выключено, открытые двери/окна, движение, проблемы (unavailable/unknown) и repairs. Ничего не меняй."
+          }
+        },
+        {
+          "id": "ha-starter-check",
+          "title": {
+            "ru": "Проблемы HA",
+            "en": "HA issues",
+            "zh": "HA 问题"
+          },
+          "subtitle": {
+            "ru": "Проверка HA",
+            "en": "Check HA",
+            "zh": "检查 HA"
+          },
+          "icon": "warning",
+          "effect": {
+            "type": "insert",
+            "text": "Проверь проблемы Home Assistant: repairs, ошибки в логах, недоступные сущности. Кратко, ничего не меняй."
+          }
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Home Assistant",
+    "description": "Home Assistant plugin for DeepSeek Harness: registers the Home Assistant MCP server (Streamable HTTP; direct URL or via dsh-mcp-hub with an SSH upstream), ships HA agent skills and a DSH Go panel for URL, SSH tunnel and long-lived token setup (the token lives in credentials, never in config). OAuth is not supported."
+  }
+}
