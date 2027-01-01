@@ -79,6 +79,7 @@ function createStubContext(options = {}) {
   const listeners = new Map();
   const effects = [];
   const panels = [];
+  const handlers = new Map();
   const registrations = new Map();
   const mutates = [];
   const credentialsStore = new Map(options.token ? [[options.tokenKey ?? 'HA_MCP_TOKEN', options.token]] : []);
@@ -188,6 +189,10 @@ function createStubContext(options = {}) {
               panels.push({ id, def });
               return () => {};
             },
+            on(id, handler) {
+              handlers.set(id, handler);
+              return () => handlers.delete(id);
+            },
           },
         });
       }
@@ -203,6 +208,7 @@ function createStubContext(options = {}) {
     logs,
     logLines,
     panels,
+    handlers,
     registrations,
     mutates,
     credentialsStore,
@@ -675,6 +681,28 @@ test('apply: подписки volatile-update и internal/service, late-появ
   stub.ctx.emit('loader/volatile-update', [['url']]);
   await waitFor(() => stub.rows.has('mcp-server-home-assistant'), { label: 'late row creation' });
   assert.equal(stub.rows.get('mcp-server-home-assistant').config.url, 'http://192.0.2.10:8123/api/mcp');
+  await stub.dispose();
+});
+
+test('apply: dshGo.on регистрирует 4 промпт-хендлера капсул/starters с локализованными { insert }', async () => {
+  const volatile = createVolatileConfig({ enabled: true, url: '', toolLoading: 'on-demand' });
+  const stub = createStubContext({ skills: false });
+  apply(stub.ctx, volatile.config);
+  await new Promise((resolve) => setTimeout(resolve, 50));
+  for (const id of ['ha-overview', 'ha-check', 'ha-starter-overview', 'ha-starter-check']) {
+    assert.equal(typeof stub.handlers.get(id), 'function', `handler ${id}`);
+    for (const locale of ['ru', 'en', 'zh']) {
+      const result = stub.handlers.get(id)({}, { locale });
+      assert.equal(typeof result.insert, 'string');
+      assert.ok(result.insert.length > 0 && result.insert.length <= 2000, `${id} (${locale}) insert ≤2000`);
+    }
+  }
+  // en и zh тексты отличаются от ru
+  const ru = stub.handlers.get('ha-overview')({}, { locale: 'ru' }).insert;
+  const en = stub.handlers.get('ha-overview')({}, { locale: 'en' }).insert;
+  const zh = stub.handlers.get('ha-overview')({}, { locale: 'zh' }).insert;
+  assert.notEqual(en, ru);
+  assert.notEqual(zh, ru);
   await stub.dispose();
 });
 

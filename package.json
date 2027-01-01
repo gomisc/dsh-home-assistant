@@ -1,6 +1,6 @@
 {
   "name": "@sh4de/dsh-home-assistant",
-  "version": "0.1.4",
+  "version": "0.1.5",
   "type": "module",
   "main": "index.js",
   "description": "Home Assistant plugin for DeepSeek Harness: registers the HA MCP server (Streamable HTTP, direct or via dsh-mcp-hub with an SSH upstream), ships HA agent skills and a DSH Go panel for URL/SSH/token setup.",
@@ -140,11 +140,7 @@
             "en": "Overview",
             "zh": "家里概况"
           },
-          "icon": "home",
-          "effect": {
-            "type": "insert",
-            "text": "Сделай краткий обзор дома через Home Assistant: что включено, что выключено, открытые двери/окна, движение, проблемы (unavailable/unknown) и repairs. Ничего не меняй."
-          }
+          "icon": "home"
         },
         {
           "id": "ha-check",
@@ -153,11 +149,7 @@
             "en": "HA issues",
             "zh": "HA 问题"
           },
-          "icon": "warning",
-          "effect": {
-            "type": "insert",
-            "text": "Проверь проблемы Home Assistant: repairs, ошибки в логах, недоступные сущности. Кратко, ничего не меняй."
-          }
+          "icon": "warning"
         }
       ],
       "emptyState.starters": [
@@ -173,11 +165,7 @@
             "en": "Home Assistant overview",
             "zh": "Home Assistant 概况"
           },
-          "icon": "home",
-          "effect": {
-            "type": "insert",
-            "text": "Сделай краткий обзор дома через Home Assistant: что включено, что выключено, открытые двери/окна, движение, проблемы (unavailable/unknown) и repairs. Ничего не меняй."
-          }
+          "icon": "home"
         },
         {
           "id": "ha-starter-check",
@@ -191,11 +179,7 @@
             "en": "Check HA",
             "zh": "检查 HA"
           },
-          "icon": "warning",
-          "effect": {
-            "type": "insert",
-            "text": "Проверь проблемы Home Assistant: repairs, ошибки в логах, недоступные сущности. Кратко, ничего не меняй."
-          }
+          "icon": "warning"
         }
       ]
     }

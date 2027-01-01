@@ -217,7 +217,7 @@ test('панель: после сохранения недоступного URL
     locale: 'ru',
     value: { submitted: true, values: { url: 'http://192.0.2.99:8123/api/mcp' } },
   });
-  assert.equal(result.toast, 'Сохранено, но Home Assistant не отвечает по этому адресу — проверьте порт/адрес');
+  assert.equal(result.toast, 'Сохранено, но HA не отвечает по адресу');
   assert.equal(result.refresh, true);
 });
 
@@ -359,6 +359,89 @@ test('prompt url: текущий URL передаётся через default, de
   assert.equal(long.fields[0].default, `http://${'a'.repeat(60)}:8123/api/mcp`);
   // placeholder короткий
   assert.ok(short.fields[0].placeholder.length <= 40);
+});
+
+// ---------- лимиты toast и промпт-хендлеры капсул ----------
+
+const TOAST_KEYS = [
+  'saved', 'cancelled', 'noSettings', 'saveFailed', 'tokenEmpty', 'tokenSaved',
+  'tokenRemoved', 'tokenFailed', 'disabledToast', 'enabledToast', 'removedToast',
+  'recheckToast', 'invalidUrl', 'savedNoResponse', 'nothingToRemove',
+];
+
+test('все toast-значения TEXTS ≤40 символов (лимит bridge toast)', () => {
+  const { TEXTS } = _panelInternals;
+  for (const locale of ['ru', 'en', 'zh']) {
+    for (const key of TOAST_KEYS) {
+      const value = TEXTS[locale][key];
+      assert.equal(typeof value, 'string', `${locale}.${key} существует`);
+      assert.ok(value.length > 0 && value.length <= 40, `${locale}.${key} = «${value}» (${value.length}) ≤ 40`);
+    }
+  }
+});
+
+test('dshGo.on: хендлеры 4 id возвращают локализованный { insert } ≤2000', async () => {
+  const { registerHomeAssistantPanel } = await import('../panel.js');
+  const handlers = new Map();
+  const panels = [];
+  const ctx = {
+    inject(deps, callback) {
+      if (Array.isArray(deps) && deps.includes('dshGo')) {
+        callback({
+          dshGo: {
+            panel(id, def) { panels.push({ id, def }); return () => {}; },
+            on(id, handler) { handlers.set(id, handler); return () => handlers.delete(id); },
+          },
+        });
+      }
+      return () => {};
+    },
+  };
+  registerHomeAssistantPanel(ctx, { getState: () => ({}), actions: {}, log: { warn() {} } });
+  assert.equal(panels.length, 1);
+  for (const id of ['ha-overview', 'ha-check', 'ha-starter-overview', 'ha-starter-check']) {
+    assert.equal(typeof handlers.get(id), 'function', `handler ${id} зарегистрирован`);
+  }
+  const expected = {
+    'ha-overview': 'overview', 'ha-starter-overview': 'overview',
+    'ha-check': 'issues', 'ha-starter-check': 'issues',
+  };
+  for (const locale of ['ru', 'en', 'zh']) {
+    const byKind = {};
+    for (const [id, kind] of Object.entries(expected)) {
+      const result = handlers.get(id)({}, { locale });
+      assert.equal(typeof result.insert, 'string', `${id} (${locale})`);
+      assert.ok(result.insert.length > 0 && result.insert.length <= 2000, `${id} (${locale}) insert ≤2000`);
+      assert.ok(result.insert.includes('Home Assistant'), `${id} (${locale}) содержит Home Assistant`);
+      byKind[kind] = result.insert;
+    }
+    // overview и issues — разные тексты
+    assert.notEqual(byKind.overview, byKind.issues, `${locale}: overview ≠ issues`);
+  }
+  // en/zh тексты не русские и различаются между локалями
+  const { PROMPTS } = _panelInternals;
+  assert.notEqual(PROMPTS.en.overview, PROMPTS.ru.overview);
+  assert.notEqual(PROMPTS.zh.issues, PROMPTS.ru.issues);
+  assert.notEqual(PROMPTS.en.issues, PROMPTS.zh.issues);
+  assert.ok(!/[а-я]{3,}/i.test(PROMPTS.en.overview) && !/[а-я]{3,}/i.test(PROMPTS.en.issues));
+  assert.ok(!/[а-я]{3,}/i.test(PROMPTS.zh.overview) && !/[а-я]{3,}/i.test(PROMPTS.zh.issues));
+});
+
+test('dshGo без on: панель регистрируется, промпт-хендлеры не ломают регистрацию', async () => {
+  const { registerHomeAssistantPanel } = await import('../panel.js');
+  const panels = [];
+  const warns = [];
+  const ctx = {
+    inject(deps, callback) {
+      if (Array.isArray(deps) && deps.includes('dshGo')) {
+        callback({ dshGo: { panel(id, def) { panels.push({ id, def }); return () => {}; } } });
+      }
+      return () => {};
+    },
+  };
+  registerHomeAssistantPanel(ctx, { getState: () => ({}), actions: {}, log: { warn: (m) => warns.push(String(m)) } });
+  assert.equal(panels.length, 1, 'панель зарегистрирована даже без dshGo.on');
+  assert.equal(warns.length, 0);
 });
 
 test('prompt token: значение токена не подставляется', async () => {

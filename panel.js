@@ -83,7 +83,7 @@ const TEXTS = {
     removedToast: 'Коннектор удалён',
     recheckToast: 'Перепроверяю подключение',
     invalidUrl: 'Некорректный URL',
-    savedNoResponse: 'Сохранено, но Home Assistant не отвечает по этому адресу — проверьте порт/адрес',
+    savedNoResponse: 'Сохранено, но HA не отвечает по адресу',
     nothingToRemove: 'Коннектор не настроен',
     hint: 'Токен хранится отдельно (credentials) и никогда не попадает в конфиг или логи.',
   },
@@ -154,7 +154,7 @@ const TEXTS = {
     removedToast: 'Connector removed',
     recheckToast: 'Rechecking the connection',
     invalidUrl: 'Invalid URL',
-    savedNoResponse: 'Saved, but Home Assistant does not respond at this address — check the port/host',
+    savedNoResponse: 'Saved, but HA does not respond there',
     nothingToRemove: 'Connector is not configured',
     hint: 'The token is stored separately (credentials) and never enters the config or logs.',
   },
@@ -228,6 +228,27 @@ const TEXTS = {
     savedNoResponse: '已保存，但 Home Assistant 不响应此地址 — 检查端口/地址',
     nothingToRemove: '连接器未配置',
     hint: '令牌单独存储（credentials），绝不进入配置或日志。',
+  },
+};
+
+/**
+ * Промпты капсул «Обзор дома»/«Проблемы» (composer.actions + emptyState.starters).
+ * Раньше лежали статическим effect.insert в манифесте — а insert.text нельзя
+ * локализовать, поэтому en/zh получали русский текст. Возвращаются хендлером
+ * dshGo.on(id) по event.locale; лимит insert = 2000 символов.
+ */
+const PROMPTS = {
+  ru: {
+    overview: 'Сделай краткий обзор дома через Home Assistant: что включено, что выключено, открытые двери/окна, движение, проблемы (unavailable/unknown) и repairs. Ничего не меняй.',
+    issues: 'Проверь проблемы Home Assistant: repairs, ошибки в логах, недоступные сущности. Кратко, ничего не меняй.',
+  },
+  en: {
+    overview: 'Give a brief home overview via Home Assistant: what is on, what is off, open doors/windows, motion, problems (unavailable/unknown) and repairs. Change nothing.',
+    issues: 'Check Home Assistant issues: repairs, log errors, unavailable entities. Be brief and change nothing.',
+  },
+  zh: {
+    overview: '通过 Home Assistant 简要概述家里：哪些开着、哪些关着、门窗是否打开、移动侦测、问题（unavailable/unknown）和 repairs。不要做任何修改。',
+    issues: '检查 Home Assistant 问题：repairs、日志错误、不可用实体。简短，不要做任何修改。',
   },
 };
 
@@ -386,6 +407,20 @@ export function registerHomeAssistantPanel(ctx, {
       // ignore
     }
   };
+
+  // Промпты капсул/starters: вместо статического insert-эффекта в манифесте
+  // (его текст не локализуется) возвращаем { insert } по event.locale.
+  const promptHandler = (kind) => (scope, event) => {
+    const locale = typeof event?.locale === 'string' ? event.locale.toLowerCase() : '';
+    const key = locale.startsWith('zh') ? 'zh' : locale.startsWith('en') ? 'en' : 'ru';
+    return { insert: PROMPTS[key][kind] };
+  };
+  const promptRegistrations = [
+    ['ha-overview', promptHandler('overview')],
+    ['ha-check', promptHandler('issues')],
+    ['ha-starter-overview', promptHandler('overview')],
+    ['ha-starter-check', promptHandler('issues')],
+  ];
 
   const safeState = () => {
     try {
@@ -738,6 +773,11 @@ export function registerHomeAssistantPanel(ctx, {
         const dshGo = child?.dshGo;
         if (!dshGo || typeof dshGo.panel !== 'function') return;
         dshGo.panel(PANEL_ID, { view, data, actions: actionsImpl });
+        // Старый хост без dshGo.on: капсулы/starters без effect останутся без
+        // обработчика — регистрация панели при этом не должна падать.
+        if (typeof dshGo.on === 'function') {
+          for (const [id, handler] of promptRegistrations) dshGo.on(id, handler);
+        }
       } catch (error) {
         warn(`home-assistant: cannot register the DSH Go panel: ${String(error)}`);
       }
@@ -747,4 +787,4 @@ export function registerHomeAssistantPanel(ctx, {
   }
 }
 
-export const _panelInternals = { PANEL_ID, TEXTS, textsFor, buildPanelData, probeHomeAssistant };
+export const _panelInternals = { PANEL_ID, TEXTS, PROMPTS, textsFor, buildPanelData, probeHomeAssistant };
